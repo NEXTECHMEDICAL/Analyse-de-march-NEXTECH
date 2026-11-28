@@ -17,7 +17,7 @@ Ouvrir `public/index.html` ou utiliser le site Cloudflare Workers.
 
 Le Worker Cloudflare fournit maintenant :
 
-- un bouton de suppression par ligne d’analyse ;
+- un bouton × sur chaque sous-ligne d’analyse concurrentielle, sans supprimer le produit Nextech ;
 - l’analyse serveur d’un lien concurrent (prix boîte, conditionnement, prix unitaire, titre, description et disponibilité) ;
 - un stockage partagé dans un Durable Object Cloudflare ;
 - une synchronisation WebSocket immédiate entre les navigateurs connectés ;

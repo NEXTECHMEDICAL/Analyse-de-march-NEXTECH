@@ -105,7 +105,14 @@ export class Collaboration {
   }
 
   async state() {
-    return (await this.ctx.storage.get("state")) || { version: 0, deletedSkus: [], customOffers: {}, urlOverrides: {}, updatedAt: null };
+    const state = (await this.ctx.storage.get("state")) || {};
+    return {
+      version: Number(state.version || 0),
+      customOffers: state.customOffers || {},
+      urlOverrides: state.urlOverrides || {},
+      hiddenOffers: state.hiddenOffers || {},
+      updatedAt: state.updatedAt || null
+    };
   }
 
   async save(state) {
@@ -144,17 +151,15 @@ export class Collaboration {
       state.urlOverrides[`${clean(body.sku)}:${clean(body.seller)}`] = clean(body.url);
       return json(await this.save(state));
     }
-    const productMatch = url.pathname.match(/^\/product\/(.+)$/);
-    if (productMatch && request.method === "DELETE") {
-      const sku = decodeURIComponent(productMatch[1]);
-      if (!state.deletedSkus.includes(sku)) state.deletedSkus.push(sku);
-      return json(await this.save(state));
-    }
-    const offerMatch = url.pathname.match(/^\/offer\/([^/]+)\/([^/]+)$/);
+    const offerMatch = url.pathname.match(/^\/offer\/([^/]+)$/);
     if (offerMatch && request.method === "DELETE") {
       const sku = decodeURIComponent(offerMatch[1]);
-      const id = decodeURIComponent(offerMatch[2]);
-      state.customOffers[sku] = (state.customOffers[sku] || []).filter(item => item.id !== id);
+      const body = await request.json();
+      if (body.id) state.customOffers[sku] = (state.customOffers[sku] || []).filter(item => item.id !== body.id);
+      if (body.key) {
+        state.hiddenOffers[sku] ||= [];
+        if (!state.hiddenOffers[sku].includes(body.key)) state.hiddenOffers[sku].push(body.key);
+      }
       return json(await this.save(state));
     }
     return json({ error: "Route inconnue" }, 404);
@@ -167,13 +172,9 @@ export default {
     const room = env.COLLABORATION.get(env.COLLABORATION.idFromName("nextech-market-analysis"));
     if (url.pathname === "/api/live") return room.fetch(new Request("https://room/live", request));
     if (url.pathname === "/api/state") return room.fetch(new Request("https://room/state", request));
-    if (url.pathname.startsWith("/api/products/") && request.method === "DELETE") {
-      const sku = url.pathname.slice("/api/products/".length);
-      return room.fetch(new Request(`https://room/product/${sku}`, request));
-    }
     if (url.pathname.startsWith("/api/offers/") && request.method === "DELETE") {
-      const path = url.pathname.slice("/api/offers/".length);
-      return room.fetch(new Request(`https://room/offer/${path}`, request));
+      const sku = url.pathname.slice("/api/offers/".length);
+      return room.fetch(new Request(`https://room/offer/${sku}`, request));
     }
     if (url.pathname === "/api/links" && request.method === "PATCH") return room.fetch(new Request("https://room/link", request));
     if (url.pathname === "/api/offers/analyze" && request.method === "POST") {
